@@ -3,11 +3,13 @@ package com.apparence.camerawesome.cameraX
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.*
 import android.hardware.camera2.CameraCharacteristics
 import android.location.Location
+import android.location.LocationManager
 import android.os.*
 import android.util.Log
 import android.util.Rational
@@ -29,9 +31,6 @@ import com.apparence.camerawesome.buttons.PlayerService
 import com.apparence.camerawesome.models.FlashMode
 import com.apparence.camerawesome.sensors.SensorOrientationListener
 import com.apparence.camerawesome.utils.isMultiCamSupported
-import com.google.android.gms.location.FusedLocationProviderClient
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.FlutterPlugin.FlutterPluginBinding
@@ -66,12 +65,12 @@ class CameraAwesomeX : CameraInterface, FlutterPlugin, ActivityAware {
 
     private lateinit var cameraState: CameraXState
     private val cameraPermissions = CameraPermissions()
-    private lateinit var fusedLocationClient: FusedLocationProviderClient
     private var exifPreferences = ExifPreferences(false)
     private var cancellationTokenSource = CancellationTokenSource()
     private var lastRecordedVideos: List<BehaviorSubject<Boolean>>? = null
     private var lastRecordedVideoSubscriptions: MutableList<Disposable>? = null
     private var colorMatrix: List<Double>? = null
+    private var locationManager: LocationManager? = null
 
     private val noneFilter: List<Double> = listOf(
         1.0,
@@ -313,28 +312,21 @@ class CameraAwesomeX : CameraInterface, FlutterPlugin, ActivityAware {
         return cameraState.textureEntries[cameraPosition.toString()]!!.id()
     }
 
-    /***
-     * [fusedLocationClient.getCurrentLocation] takes time, we might want to use
-     * [fusedLocationClient.lastLocation] instead to go faster
-     */
     @SuppressLint("MissingPermission")
     private fun retrieveLocation(callback: (Location?) -> Unit) {
         if (exifPreferences.saveGPSLocation && ActivityCompat.checkSelfPermission(
                 activity!!, Manifest.permission.ACCESS_FINE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
         ) {
-            fusedLocationClient.getCurrentLocation(
-                Priority.PRIORITY_HIGH_ACCURACY, cancellationTokenSource.token
-            ).addOnCompleteListener {
-                if (it.isSuccessful) {
-                    callback(it.result)
-                } else {
-                    if (it.exception != null) {
-                        Log.e(
-                            CamerawesomePlugin.TAG, "Error finding location", it.exception
-                        )
-                    }
-                    callback(null)
+            if (locationManager == null) {
+                callback(null)
+                return
+            }
+            for (provider in locationManager!!.allProviders) {
+                var location = locationManager?.getLastKnownLocation(provider)
+                if (location != null) {
+                    callback(location)
+                    return
                 }
             }
         } else {
@@ -823,7 +815,8 @@ class CameraAwesomeX : CameraInterface, FlutterPlugin, ActivityAware {
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding.activity
         binding.addRequestPermissionsResultListener(cameraPermissions)
-        fusedLocationClient = LocationServices.getFusedLocationProviderClient(binding.activity)
+        locationManager =
+            activity?.applicationContext?.getSystemService(Context.LOCATION_SERVICE) as LocationManager?;
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
