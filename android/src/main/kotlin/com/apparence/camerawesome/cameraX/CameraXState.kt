@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.hardware.camera2.CameraCharacteristics
 import android.util.Log
+import android.util.Range
 import android.util.Rational
 import android.util.Size
 import android.view.Surface
@@ -11,6 +12,10 @@ import androidx.camera.camera2.internal.compat.CameraCharacteristicsCompat
 import androidx.camera.camera2.internal.compat.quirk.CamcorderProfileResolutionQuirk
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.core.*
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.AspectRatioStrategy.FALLBACK_RULE_AUTO
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.*
 import androidx.core.content.ContextCompat
@@ -127,24 +132,37 @@ data class CameraXState(
 
 
                 val preview = if (aspectRatio != null) {
-                    Preview.Builder().setTargetAspectRatio(aspectRatio!!)
-                        .setCameraSelector(cameraSelector).build()
+                    Preview.Builder().setResolutionSelector(
+                        ResolutionSelector.Builder().setAspectRatioStrategy(
+                            AspectRatioStrategy(
+                                aspectRatio!!,
+                                FALLBACK_RULE_AUTO
+                            )
+                        )
+                            .build()
+                    ).build()
                 } else {
-                    Preview.Builder().setCameraSelector(cameraSelector).build()
+                    Preview.Builder().build()
                 }
-                preview.setSurfaceProvider(
-                    surfaceProvider(executor(activity), sensor.deviceId ?: "$index")
-                )
+                preview.surfaceProvider = surfaceProvider(executor(activity), sensor.deviceId ?: "$index")
                 useCaseGroupBuilder.addUseCase(preview)
                 previews!!.add(preview)
 
                 if (currentCaptureMode == CaptureModes.PHOTO) {
-                    val imageCapture = ImageCapture.Builder().setCameraSelector(cameraSelector)
+                    val imageCapture = ImageCapture.Builder()
 //                .setJpegQuality(100)
                         .apply {
                             //photoSize?.let { setTargetResolution(it) }
                             if (rational.denominator != rational.numerator) {
-                                setTargetAspectRatio(aspectRatio ?: AspectRatio.RATIO_4_3)
+                                setResolutionSelector(
+                                    ResolutionSelector.Builder().setAspectRatioStrategy(
+                                        AspectRatioStrategy(
+                                            aspectRatio ?: AspectRatio.RATIO_4_3,
+                                            FALLBACK_RULE_AUTO
+                                        )
+                                    )
+                                        .build()
+                                )
                             }
 
                             setFlashMode(
@@ -198,10 +216,18 @@ data class CameraXState(
             if (currentCaptureMode != CaptureModes.ANALYSIS_ONLY) {
                 previews!!.add(
                     if (aspectRatio != null) {
-                        Preview.Builder().setTargetAspectRatio(aspectRatio!!)
-                            .setCameraSelector(cameraSelector).build()
+                        Preview.Builder().setResolutionSelector(
+                            ResolutionSelector.Builder().setAspectRatioStrategy(
+                                AspectRatioStrategy(
+                                    aspectRatio ?: AspectRatio.RATIO_4_3,
+                                    FALLBACK_RULE_AUTO
+                                )
+                            )
+                                .build()
+                        )
+                            .build()
                     } else {
-                        Preview.Builder().setCameraSelector(cameraSelector).build()
+                        Preview.Builder().build()
                     }
                 )
 
@@ -212,12 +238,20 @@ data class CameraXState(
             }
 
             if (currentCaptureMode == CaptureModes.PHOTO) {
-                val imageCapture = ImageCapture.Builder().setCameraSelector(cameraSelector)
+                val imageCapture = ImageCapture.Builder()
 //                .setJpegQuality(100)
                     .apply {
                         //photoSize?.let { setTargetResolution(it) }
                         if (rational.denominator != rational.numerator) {
-                            setTargetAspectRatio(aspectRatio ?: AspectRatio.RATIO_4_3)
+                            setResolutionSelector(
+                                ResolutionSelector.Builder().setAspectRatioStrategy(
+                                    AspectRatioStrategy(
+                                        aspectRatio ?: AspectRatio.RATIO_4_3,
+                                        FALLBACK_RULE_AUTO
+                                    )
+                                )
+                                    .build()
+                            )
                         }
                         setFlashMode(
                             when (flashMode) {
