@@ -94,7 +94,7 @@ abstract class AnalysisImage {
       return null;
     }
 
-    return switch ((rotation, preview.sensor?.position)) {
+    final transform =  switch ((rotation, preview.sensor?.position)) {
       (InputAnalysisImageRotation.rotation0deg, SensorPosition.back) =>
         const CanvasTransformation(
           scale: Point(-1, 1),
@@ -121,6 +121,7 @@ abstract class AnalysisImage {
           translate: Point(-1, 0),
         ),
     };
+    return transform;
   }
 }
 
