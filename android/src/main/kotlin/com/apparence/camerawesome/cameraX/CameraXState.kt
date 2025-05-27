@@ -132,19 +132,12 @@ data class CameraXState(
 
 
                 val preview = if (aspectRatio != null) {
-                    Preview.Builder().setResolutionSelector(
-                        ResolutionSelector.Builder().setAspectRatioStrategy(
-                            AspectRatioStrategy(
-                                aspectRatio!!,
-                                FALLBACK_RULE_AUTO
-                            )
-                        )
-                            .build()
-                    ).build()
+                    Preview.Builder().setTargetAspectRatio(aspectRatio!!)
+                        .build()
                 } else {
                     Preview.Builder().build()
                 }
-                preview.surfaceProvider = surfaceProvider(executor(activity), sensor.deviceId ?: "$index")
+
                 useCaseGroupBuilder.addUseCase(preview)
                 previews!!.add(preview)
 
@@ -154,15 +147,7 @@ data class CameraXState(
                         .apply {
                             //photoSize?.let { setTargetResolution(it) }
                             if (rational.denominator != rational.numerator) {
-                                setResolutionSelector(
-                                    ResolutionSelector.Builder().setAspectRatioStrategy(
-                                        AspectRatioStrategy(
-                                            aspectRatio ?: AspectRatio.RATIO_4_3,
-                                            FALLBACK_RULE_AUTO
-                                        )
-                                    )
-                                        .build()
-                                )
+                                setTargetAspectRatio(aspectRatio ?: AspectRatio.RATIO_4_3)
                             }
 
                             setFlashMode(
@@ -216,15 +201,7 @@ data class CameraXState(
             if (currentCaptureMode != CaptureModes.ANALYSIS_ONLY) {
                 previews!!.add(
                     if (aspectRatio != null) {
-                        Preview.Builder().setResolutionSelector(
-                            ResolutionSelector.Builder().setAspectRatioStrategy(
-                                AspectRatioStrategy(
-                                    aspectRatio ?: AspectRatio.RATIO_4_3,
-                                    FALLBACK_RULE_AUTO
-                                )
-                            )
-                                .build()
-                        )
+                        Preview.Builder().setTargetAspectRatio(aspectRatio!!)
                             .build()
                     } else {
                         Preview.Builder().build()
@@ -243,15 +220,7 @@ data class CameraXState(
                     .apply {
                         //photoSize?.let { setTargetResolution(it) }
                         if (rational.denominator != rational.numerator) {
-                            setResolutionSelector(
-                                ResolutionSelector.Builder().setAspectRatioStrategy(
-                                    AspectRatioStrategy(
-                                        aspectRatio ?: AspectRatio.RATIO_4_3,
-                                        FALLBACK_RULE_AUTO
-                                    )
-                                )
-                                    .build()
-                            )
+                            setTargetAspectRatio(aspectRatio ?: AspectRatio.RATIO_4_3)
                         }
                         setFlashMode(
                             when (flashMode) {
