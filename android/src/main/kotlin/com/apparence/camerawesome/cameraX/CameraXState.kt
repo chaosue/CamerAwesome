@@ -96,6 +96,7 @@ data class CameraXState(
         previews = mutableListOf()
         imageCaptures.clear()
         videoCaptures.clear()
+        val resolutionSelector = getResolutionSelector(aspectRatio ?: AspectRatio.RATIO_4_3)
         if (cameraProvider.isMultiCamSupported() && sensors.size > 1) {
             val singleCameraConfigs = mutableListOf<ConcurrentCamera.SingleCameraConfig>()
             var isFirst = true
@@ -145,9 +146,8 @@ data class CameraXState(
                     val imageCapture = ImageCapture.Builder()
 //                .setJpegQuality(100)
                         .apply {
-                            //photoSize?.let { setTargetResolution(it) }
                             if (rational.denominator != rational.numerator) {
-                                setTargetAspectRatio(aspectRatio ?: AspectRatio.RATIO_4_3)
+                                setResolutionSelector(resolutionSelector)
                             }
 
                             setFlashMode(
@@ -201,7 +201,8 @@ data class CameraXState(
             if (currentCaptureMode != CaptureModes.ANALYSIS_ONLY) {
                 previews!!.add(
                     if (aspectRatio != null) {
-                        Preview.Builder().setTargetAspectRatio(aspectRatio!!)
+                        Preview.Builder()
+                            .setResolutionSelector(resolutionSelector)
                             .build()
                     } else {
                         Preview.Builder().build()
@@ -220,7 +221,7 @@ data class CameraXState(
                     .apply {
                         //photoSize?.let { setTargetResolution(it) }
                         if (rational.denominator != rational.numerator) {
-                            setTargetAspectRatio(aspectRatio ?: AspectRatio.RATIO_4_3)
+                            setResolutionSelector(resolutionSelector)
                         }
                         setFlashMode(
                             when (flashMode) {
@@ -272,6 +273,25 @@ data class CameraXState(
         }
     }
 
+    private fun getResolutionSelector(aspectRatio: Int): ResolutionSelector {
+        val resolutionStrategy = when (aspectRatio) {
+            AspectRatio.RATIO_16_9 -> ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY
+            AspectRatio.RATIO_4_3 -> ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY
+            else -> ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY
+        }
+
+        return ResolutionSelector.Builder()
+            .setAspectRatioStrategy(
+                when (aspectRatio) {
+                    AspectRatio.RATIO_16_9 -> AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+                    AspectRatio.RATIO_4_3 -> AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+                    else -> AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+                }
+            )
+            .setResolutionStrategy(resolutionStrategy)
+            .build()
+    }
+
     private fun buildVideoCapture(videoOptions: AndroidVideoOptions?): VideoCapture<Recorder> {
         val recorderBuilder = Recorder.Builder()
         // Aspect ratio is handled by the setViewPort on the UseCaseGroup
@@ -308,6 +328,7 @@ data class CameraXState(
 //        Log.d("SurfaceProviderCamX", "Creating surface provider for $cameraId")
         return Preview.SurfaceProvider { request: SurfaceRequest ->
             val resolution = request.resolution
+            //Log.d("CameraX", "surfaceProvider -> Preview size: width=${resolution.width}, height=${resolution.height}")
             val texture = textureEntries[cameraId]!!.surfaceTexture()
             texture.setDefaultBufferSize(resolution.width, resolution.height)
             val surface = Surface(texture)
